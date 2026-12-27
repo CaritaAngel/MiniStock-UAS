@@ -59,3 +59,93 @@ jobs:
           echo "Image successfully published:"
           echo "caritaangel/${{ matrix.image }}:uas-${{ github.sha }}"
           echo "caritaangel/${{ matrix.image }}:uas-latest"
+
+  deploy-and-verify:
+    name: Deploy and Verify Kubernetes
+    needs: build-and-push
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+
+    steps:
+      - name: Checkout source code
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Start temporary Minikube
+        uses: medyagh/setup-minikube@v0.0.21
+        with:
+          driver: docker
+          container-runtime: containerd
+          cpus: 2
+          memory: 4096m
+
+      - name: Prepare Kubernetes resources
+        run: |
+          kubectl apply -f kubernetes/00-namespace.yaml
+          kubectl apply -f kubernetes/01-mysql-pvc.yaml
+          kubectl apply -f kubernetes/02-app-configmap.yaml
+
+          kubectl -n ministock create configmap mysql-init \
+            --from-file=init.sql=database/init.sql
+
+          ROOT_PASSWORD="$(openssl rand -hex 16)"
+          DB_PASSWORD="$(openssl rand -hex 16)"
+
+          kubectl -n ministock create secret generic ministock-db-secret \
+            --from-literal=MYSQL_ROOT_PASSWORD="$ROOT_PASSWORD" \
+            --from-literal=DB_NAME=ministock \
+            --from-literal=DB_USER=ministock_user \
+            --from-literal=DB_PASSWORD="$DB_PASSWORD"
+
+      - name: Deploy MySQL
+        run: |
+          kubectl apply -f kubernetes/03-mysql-statefulset.yaml
+          kubectl -n ministock rollout status \
+            statefulset/mysql --timeout=300s
+
+      - name: Deploy application from Docker Hub
+        run: |
+          sed -i \
+            "s|image: ministock-inventory:1.0|image: caritaangel/ministock-inventory:uas-${GITHUB_SHA}|" \
+            kubernetes/04-inventory-deployment.yaml
+
+          sed -i \
+            "s|image: ministock-product:1.0|image: caritaangel/ministock-product:uas-${GITHUB_SHA}|" \
+            kubernetes/05-product-deployment.yaml
+
+          kubectl apply -f kubernetes/04-inventory-deployment.yaml
+          kubectl -n ministock rollout status \
+            deployment/inventory-service --timeout=240s
+
+          kubectl apply -f kubernetes/05-product-deployment.yaml
+          kubectl -n ministock rollout status \
+            deployment/product-service --timeout=240s
+
+      - name: Verify Kubernetes deployment
+        run: |
+          kubectl get pods,deployments,services,pvc -n ministock
+
+          kubectl -n ministock port-forward \
+            svc/product-service 5201:5001 \
+            > "$RUNNER_TEMP/port-forward.log" 2>&1 &
+
+          PF_PID=$!
+          trap 'kill "$PF_PID" 2>/dev/null || true' EXIT
+
+          curl --fail --silent --show-error \
+            --retry 12 --retry-all-errors --retry-delay 2 \
+            http://127.0.0.1:5201/products-with-stock \
+            | python3 -c '
+          import json, sys
+          data = json.load(sys.stdin).get("data", [])
+          assert len(data) == 4, "Jumlah produk tidak sesuai"
+          assert all("stok" in item for item in data)
+          print("PASS: MiniStock API mengembalikan 4 produk dengan stok")
+          '
+
+      - name: Show diagnostic information on failure
+        if: failure()
+        run: |
+          kubectl get pods,deployments,services,pvc -n ministock || true
+          kubectl describe pods -n ministock || true
