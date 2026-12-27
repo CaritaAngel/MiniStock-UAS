@@ -1,0 +1,15 @@
+# Virtual environment
+.venv/
+
+# Cache Python
+__pycache__/
+*.pyc
+
+# File rahasia
+.env
+
+# Git
+.git/
+
+# Log
+*.log

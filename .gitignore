@@ -1,0 +1,19 @@
+# Environment dan password
+.env
+
+# Virtual environment Python
+.venv/
+
+# Cache Python
+__pycache__/
+*.pyc
+
+# File sementara
+*.log
+
+# Bukti screenshot dokumentasi
+bukti-uas/
+
+# File sementara sistem
+.DS_Store
+Thumbs.db
