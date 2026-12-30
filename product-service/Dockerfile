@@ -11,7 +11,7 @@ RUN pip install --no-cache-dir --prefix=/install -r requirements.txt
 # Tahap 2: Menyiapkan image aplikasi
 FROM python:3.13-slim
 
-LABEL org.opencontainers.image.version="1.1"
+LABEL org.opencontainers.image.version="1.2"
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
@@ -28,4 +28,4 @@ USER 10001:10001
 
 EXPOSE 5001
 
-CMD ["sh", "-c", "exec gunicorn --bind 0.0.0.0:${PORT} --workers 2 --access-logfile - app:app"]
+CMD ["sh", "-c", "exec gunicorn --bind 0.0.0.0:${PORT} --workers 1 --access-logfile - app:app"]

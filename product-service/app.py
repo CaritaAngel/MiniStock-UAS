@@ -3,8 +3,12 @@ import json
 from urllib.request import urlopen
 from urllib.error import URLError
 from flask import Flask, jsonify, request
+from prometheus_flask_exporter import PrometheusMetrics
 
 app = Flask(__name__)
+
+# Monitoring HTTP untuk Prometheus
+metrics = PrometheusMetrics(app, group_by="endpoint")
 
 # Daftar produk
 produk = [

@@ -1,10 +1,12 @@
-
 import os
 import pymysql
 from flask import Flask, jsonify, request
+from prometheus_flask_exporter import PrometheusMetrics
 
 app = Flask(__name__)
 
+# Monitoring HTTP untuk Prometheus
+metrics = PrometheusMetrics(app, group_by="endpoint")
 
 # Menghubungkan aplikasi dengan MySQL
 def koneksi_db():

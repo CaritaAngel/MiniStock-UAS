@@ -3,6 +3,10 @@ kind: Service
 metadata:
   name: product-service
   namespace: ministock
+  annotations:
+    prometheus.io/scrape: "true"
+    prometheus.io/path: "/metrics"
+    prometheus.io/port: "5001"
 spec:
   type: ClusterIP
   selector:
@@ -34,7 +38,7 @@ spec:
     spec:
       containers:
         - name: product-service
-          image: ministock-product:1.0
+          image: ministock-product:1.2
           imagePullPolicy: IfNotPresent
 
           ports:
