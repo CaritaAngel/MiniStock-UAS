@@ -103,24 +103,27 @@ jobs:
           kubectl apply -f kubernetes/03-mysql-statefulset.yaml
           kubectl -n ministock rollout status \
             statefulset/mysql --timeout=300s
-
+            
       - name: Deploy application from Docker Hub
         run: |
-          sed -i \
-            "s|image: ministock-inventory:1.0|image: caritaangel/ministock-inventory:uas-${GITHUB_SHA}|" \
-            kubernetes/04-inventory-deployment.yaml
-
-          sed -i \
-            "s|image: ministock-product:1.0|image: caritaangel/ministock-product:uas-${GITHUB_SHA}|" \
-            kubernetes/05-product-deployment.yaml
-
           kubectl apply -f kubernetes/04-inventory-deployment.yaml
+
+          kubectl -n ministock set image deployment/inventory-service \
+            inventory-service=caritaangel/ministock-inventory:uas-${GITHUB_SHA}
+
           kubectl -n ministock rollout status \
             deployment/inventory-service --timeout=240s
 
           kubectl apply -f kubernetes/05-product-deployment.yaml
+
+          kubectl -n ministock set image deployment/product-service \
+            product-service=caritaangel/ministock-product:uas-${GITHUB_SHA}
+
           kubectl -n ministock rollout status \
             deployment/product-service --timeout=240s
+
+          kubectl -n ministock get deployments \
+            -o custom-columns=NAME:.metadata.name,IMAGE:.spec.template.spec.containers[0].image
 
       - name: Verify Kubernetes deployment
         run: |
